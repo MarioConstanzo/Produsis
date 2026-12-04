@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Produsis IA - Planta Longaví</title>
+  <title>Produsis IA - Petroval Longaví</title>
   <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-192.png">
   <meta name="theme-color" content="#1B3B2B">
   <style>
     :root {
@@ -28,7 +29,7 @@
     header {
       background-color: var(--primary);
       color: #FFF;
-      padding: 12px 16px;
+      padding: 10px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -36,7 +37,21 @@
       z-index: 10;
     }
 
-    .header-title { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      height: 38px;
+      width: auto;
+      border-radius: 4px;
+      background: #FFF;
+      padding: 2px 4px;
+    }
+
+    .header-title { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; line-height: 1.2; }
     .header-sub { font-size: 0.72rem; opacity: 0.85; }
 
     .status-badge {
@@ -119,9 +134,12 @@
 <body>
 
   <header>
-    <div>
-      <div class="header-title">Produsis IA - Petroval</div>
-      <div class="header-sub" id="header-sync-info">Iniciando base de datos...</div>
+    <div class="brand-container">
+      <img src="./Petroval_logo.png" alt="Petroval Logo" class="brand-logo" onerror="this.style.display='none'">
+      <div>
+        <div class="header-title">Produsis IA</div>
+        <div class="header-sub" id="header-sync-info">Iniciando base de datos...</div>
+      </div>
     </div>
     <div class="status-badge">
       <div class="status-dot" id="status-indicator"></div>
@@ -138,8 +156,8 @@
     <div class="message assistant">
       👋 Hola Mario. Asistente operativo de <strong>Produsis</strong> conectado.<br><br>
       • <strong>Ruta Prioritaria:</strong> Consultas en microsegundos sobre la <em>Temporada Actual</em>.<br>
-      • <strong>Rango Inteligente:</strong> Los folios antiguos son enrutados directamente a su año sin revisar toda la base.<br>
-      • <strong>Respaldo:</strong> Si un productor o cultivo no está en la actual, podrás consultar el histórico con un toque.<br><br>
+      • <strong>Rango Inteligente:</strong> Los folios antiguos son enrutados directamente a su año sin demoras.<br>
+      • <strong>Respaldo:</strong> Si un lote o productor no está en la actual, puedes consultar el archivo histórico.<br><br>
       Prueba escribiendo un número de folio, lote o productor.
     </div>
   </main>
@@ -151,11 +169,11 @@
 
   <script>
     // ========================================================================
-    // CONFIGURACIÓN DE CONEXIÓN
+    // CONFIGURACIÓN DE CONEXIÓN CON TU APPS SCRIPT PUBLICADO
     // ========================================================================
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHX3UGj22K8SkT-hqibWx33pbn4Ydp_4SwcLaCOqTdSts1CbXB6831GlxcIeqW4pE/exec";
 
-    // Estructura de almacenamiento local
+    // Almacenamiento local de las 3 temporadas
     let localDatabase = {
       actual: { label: "Temporada Actual", ingresos: [], procesos: [] },
       t2025:  { label: "Temporada 2025-2026", ingresos: [], procesos: [] },
@@ -296,28 +314,26 @@
       setTimeout(() => {
         const html = executeOptimizedSearch(text);
         addAssistantMessage(html);
-      }, 50);
+      }, 30);
     }
 
     function executeOptimizedSearch(rawQuery) {
       const q = normalizeText(rawQuery);
 
-      // Regla 1: Filtro de guardia para evitar búsquedas sin sentido
       if (q.length < 3 || ['hola', 'buen', 'dias', 'tardes', 'ver', 'ayuda'].includes(q)) {
-        return "Ingresa un número de folio, tarja, lote, productor o especie (ej. <em>109924</em>, <em>Américo Morales</em>, <em>Espárrago</em>).";
+        return "Ingresa un número de folio, tarja, lote, productor o cultivo (ej. <em>109924</em>, <em>Américo Morales</em>, <em>Espárrago</em>).";
       }
 
-      // Regla 2: Enrutamiento Instantáneo O(1) por Rango Numérico
+      // Enrutamiento directo por Rango Numérico O(1)
       const numMatch = q.match(/\b\d{4,7}\b/);
       if (numMatch) {
         const num = numMatch[0];
         const n = parseInt(num, 10);
 
         if (n < 70000 || n > 150000) {
-          return `❌ El número <strong>${num}</strong> está fuera del rango de folios de Produsis (70.000 a 150.000).`;
+          return `❌ El número <strong>${num}</strong> está fuera del rango operativo de Produsis (70.000 a 150.000).`;
         }
 
-        // Enrutamiento directo al archivo correspondiente
         if (n >= 109924) {
           return checkFolioInSeason('actual', num) || 
                  `❌ El folio <strong>${num}</strong> corresponde al rango de la <strong>Temporada Actual</strong>, pero no existe en los registros.`;
@@ -330,24 +346,24 @@
         }
       }
 
-      // Regla 3: Búsqueda de Productor en Temporada Actual
+      // Búsqueda en Temporada Actual
       const matchProdActual = searchProductorInSeason('actual', q);
       if (matchProdActual) {
         return `<span class="badge-season badge-current">🟢 Temporada Actual</span><br>` + matchProdActual;
       }
 
-      // Regla 4: Búsqueda de Cultivo / Especie en Temporada Actual
       const matchCultActual = searchCultivoInSeason('actual', q);
       if (matchCultActual) {
         return `<span class="badge-season badge-current">🟢 Temporada Actual</span><br>` + matchCultActual;
       }
 
-      // Regla 5: Acotamiento de Tiempo (No recorre histórico sin confirmación)
+      // Si el usuario pidió explícitamente histórico
       const pideHistoricoExplicito = q.includes("historico") || q.includes("2024") || q.includes("2025") || q.includes("antiguo");
       if (pideHistoricoExplicito) {
         return searchAcrossHistory(q, rawQuery);
       }
 
+      // Fallback Bajo Demanda
       return `ℹ️ No se encontraron registros de <strong>"${rawQuery}"</strong> en la <strong>Temporada Actual</strong>.<br><br>
               <button class="btn-action" onclick="runHistoricalSearchButton('${rawQuery}')">
                 🔍 Buscar "${rawQuery}" en Histórico (2024-2026)
@@ -362,7 +378,7 @@
       const badgeClass = seasonKey === 'actual' ? 'badge-current' : 'badge-hist';
 
       let html = `<span class="badge-season ${badgeClass}">${seasonLabel}</span><br>`;
-      html += `Coincidencia exacta para folio/tarja <strong>${id}</strong>:<br>`;
+      html += `Coincidencia para folio/tarja <strong>${id}</strong>:<br>`;
 
       if (hit.tipo === 'ingreso') {
         html += renderIngresosTable([hit.data]);
@@ -417,18 +433,16 @@
       setTimeout(() => {
         const html = searchAcrossHistory(normalizeText(rawQuery), rawQuery);
         addAssistantMessage(html);
-      }, 50);
+      }, 30);
     }
 
     function searchAcrossHistory(q, rawQuery) {
-      // 1. Revisar Temporada 2025-2026
       const prod2025 = searchProductorInSeason('t2025', q);
       if (prod2025) return `<span class="badge-season badge-hist">🟠 Temporada 2025-2026</span><br>` + prod2025;
 
       const cult2025 = searchCultivoInSeason('t2025', q);
       if (cult2025) return `<span class="badge-season badge-hist">🟠 Temporada 2025-2026</span><br>` + cult2025;
 
-      // 2. Revisar Temporada 2024-2025
       const prod2024 = searchProductorInSeason('t2024', q);
       if (prod2024) return `<span class="badge-season badge-hist">🟠 Temporada 2024-2025</span><br>` + prod2024;
 
