@@ -37,20 +37,8 @@
       z-index: 10;
     }
 
-    .brand-container {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-logo {
-      height: 38px;
-      width: auto;
-      border-radius: 4px;
-      background: #FFF;
-      padding: 2px 4px;
-    }
-
+    .brand-container { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { height: 38px; width: auto; border-radius: 4px; background: #FFF; padding: 2px 4px; }
     .header-title { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; line-height: 1.2; }
     .header-sub { font-size: 0.72rem; opacity: 0.85; }
 
@@ -68,14 +56,21 @@
     .status-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--online); }
     .status-dot.offline { background-color: var(--offline); }
 
+    /* Barra de Progreso y Sincronización */
     .sync-bar {
       background-color: #EAECEE;
-      padding: 6px 14px;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sync-controls {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.75rem;
-      border-bottom: 1px solid var(--border);
     }
 
     .sync-btn {
@@ -86,6 +81,23 @@
       border-radius: 14px;
       font-weight: 700;
       cursor: pointer;
+    }
+    .sync-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .progress-container {
+      width: 100%;
+      height: 6px;
+      background-color: #BDC3C7;
+      border-radius: 3px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background-color: var(--primary);
+      transition: width 0.3s ease;
     }
 
     #chat-container { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -148,17 +160,21 @@
   </header>
 
   <div class="sync-bar">
-    <span id="status-summary">Estado: Local listo</span>
-    <button class="sync-btn" id="btn-sync" onclick="syncAllSeasons()">🔄 Sincronizar</button>
+    <div class="sync-controls">
+      <span id="status-summary">Estado: Verificando IndexedDB...</span>
+      <button class="sync-btn" id="btn-sync" onclick="startSyncProcess()">🔄 Sincronizar</button>
+    </div>
+    <div class="progress-container" id="progress-container">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
   </div>
 
   <main id="chat-container">
     <div class="message assistant">
-      👋 Hola Mario. Asistente operativo de <strong>Produsis</strong> conectado.<br><br>
-      • <strong>Ruta Prioritaria:</strong> Consultas en microsegundos sobre la <em>Temporada Actual</em>.<br>
-      • <strong>Rango Inteligente:</strong> Los folios antiguos son enrutados directamente a su año sin demoras.<br>
-      • <strong>Respaldo:</strong> Si un lote o productor no está en la actual, puedes consultar el archivo histórico.<br><br>
-      Prueba escribiendo un número de folio, lote o productor.
+      👋 Hola Mario. Base de datos con motor <strong>IndexedDB</strong> activa.<br><br>
+      • <strong>Sin límite de memoria:</strong> Capacidad para miles de registros de procesos y recepciones.<br>
+      • <strong>Descarga Inteligente:</strong> Las temporadas 2024 y 2025 se descargan una sola vez. En el día a día solo sincronizarás la <em>Temporada Actual</em> en segundos.<br><br>
+      Escribe tu consulta por folio, tarja, lote o productor.
     </div>
   </main>
 
@@ -169,11 +185,11 @@
 
   <script>
     // ========================================================================
-    // CONFIGURACIÓN DE CONEXIÓN CON TU APPS SCRIPT PUBLICADO
+    // CONFIGURACIÓN DE CONEXIÓN
     // ========================================================================
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyHX3UGj22K8SkT-hqibWx33pbn4Ydp_4SwcLaCOqTdSts1CbXB6831GlxcIeqW4pE/exec";
 
-    // Almacenamiento local de las 3 temporadas
+    // Almacenamiento local en memoria RAM
     let localDatabase = {
       actual: { label: "Temporada Actual", ingresos: [], procesos: [] },
       t2025:  { label: "Temporada 2025-2026", ingresos: [], procesos: [] },
@@ -181,19 +197,65 @@
       lastSync: null
     };
 
-    // Índices Hash O(1) en memoria para respuesta instantánea
+    // Índices Hash O(1) para respuesta instantánea (0 ms)
     const indexes = {
       actual: { folios: new Map(), productores: new Map() },
       t2025:  { folios: new Map(), productores: new Map() },
       t2024:  { folios: new Map(), productores: new Map() }
     };
 
-    window.addEventListener('DOMContentLoaded', () => {
+    // ========================================================================
+    // MOTOR DE ALMACENAMIENTO INDUSTRIAL: INDEXEDDB (Capacidad ilimitada)
+    // ========================================================================
+    const DB_NAME = "ProdusisDB";
+    const DB_VERSION = 1;
+    const STORE_NAME = "seasons";
+
+    function openIndexedDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "seasonKey" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveSeasonToIDB(seasonKey, dataObj) {
+      const db = await openIndexedDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        store.put({ seasonKey: seasonKey, data: dataObj, updatedAt: new Date().toISOString() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getSeasonFromIDB(seasonKey) {
+      const db = await openIndexedDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get(seasonKey);
+        req.onsuccess = () => resolve(req.result ? req.result.data : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // ========================================================================
+    // INICIALIZACIÓN DE LA APLICACIÓN
+    // ========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(console.error);
       }
       initNetworkStatus();
-      loadDatabaseFromStorage();
+      await loadAllFromIndexedDB();
     });
 
     function initNetworkStatus() {
@@ -213,63 +275,119 @@
       updateStatus();
     }
 
-    function loadDatabaseFromStorage() {
-      const saved = localStorage.getItem('produsis_multiseason_db');
-      if (saved) {
-        try {
-          localDatabase = JSON.parse(saved);
-          rebuildIndexes();
-          const syncDate = localDatabase.lastSync ? new Date(localDatabase.lastSync).toLocaleString('es-CL') : 'Sin fecha';
-          document.getElementById('header-sync-info').textContent = 'Última sinc: ' + syncDate;
-          document.getElementById('status-summary').textContent = `Actual: ${localDatabase.actual.ingresos.length} ing. | Índices O(1) Activos`;
-        } catch(e) {
-          console.error("Error al cargar localStorage:", e);
-        }
-      } else if (navigator.onLine) {
-        syncAllSeasons();
-      }
-    }
-
-    async function syncAllSeasons() {
-      if (!navigator.onLine) {
-        alert("Sin conexión. Operando en modo Offline con datos locales.");
-        return;
-      }
+    async function loadAllFromIndexedDB() {
       const summary = document.getElementById('status-summary');
-      const btnSync = document.getElementById('btn-sync');
-      summary.textContent = '⏳ Descargando temporadas...';
-      btnSync.disabled = true;
-
       try {
-        const res = await fetch(`${APPS_SCRIPT_URL}?temporada=todas`);
-        const json = await res.json();
+        const actualData = await getSeasonFromIDB("actual");
+        const t2025Data  = await getSeasonFromIDB("t2025");
+        const t2024Data  = await getSeasonFromIDB("t2024");
 
-        if (json.status === "success") {
-          localDatabase.actual = json.data.actual || { label: "Temporada Actual", ingresos: [], procesos: [] };
-          localDatabase.t2025 = json.data.t2025 || { label: "Temporada 2025-2026", ingresos: [], procesos: [] };
-          localDatabase.t2024 = json.data.t2024 || { label: "Temporada 2024-2025", ingresos: [], procesos: [] };
-          localDatabase.lastSync = new Date().toISOString();
+        let loadedCount = 0;
+        if (actualData) { localDatabase.actual = actualData; loadedCount++; }
+        if (t2025Data)  { localDatabase.t2025 = t2025Data; loadedCount++; }
+        if (t2024Data)  { localDatabase.t2024 = t2024Data; loadedCount++; }
 
-          localStorage.setItem('produsis_multiseason_db', JSON.stringify(localDatabase));
-          rebuildIndexes();
+        rebuildIndexes();
 
-          const syncDate = new Date(localDatabase.lastSync).toLocaleString('es-CL');
-          document.getElementById('header-sync-info').textContent = 'Última sinc: ' + syncDate;
-          summary.textContent = `Actual: ${localDatabase.actual.ingresos.length} | 2025: ${localDatabase.t2025.ingresos.length} | 2024: ${localDatabase.t2024.ingresos.length}`;
-          addAssistantMessage(`✅ <strong>Base de datos actualizada:</strong><br>• Produsis Actual: ${localDatabase.actual.ingresos.length} ingresos / ${localDatabase.actual.procesos.length} procesos.<br>• Histórico 2024-2026 indexado para consultas.`);
+        if (loadedCount > 0) {
+          summary.textContent = `Actual: ${localDatabase.actual.ingresos.length} | Histórico listo (${localDatabase.t2025.ingresos.length + localDatabase.t2024.ingresos.length} ing.)`;
+          document.getElementById('header-sync-info').textContent = 'Base local lista';
         } else {
-          throw new Error(json.message);
+          summary.textContent = 'Base vacía. Pulsa Sincronizar.';
+          if (navigator.onLine) {
+            startSyncProcess();
+          }
         }
-      } catch (err) {
-        summary.textContent = 'Error de conexión';
-        addAssistantMessage(`⚠️ Error en la descarga: ${err.message}. Se mantiene la copia local.`);
-      } finally {
-        btnSync.disabled = false;
+      } catch (e) {
+        console.error("Error al leer IndexedDB:", e);
+        summary.textContent = 'Error al leer base local';
       }
     }
 
     // ========================================================================
-    // CONSTRUCCIÓN DE ÍNDICES HASH O(1)
+    // SINCRONIZACIÓN MODULAR CON BARRA DE PROGRESO (Histórico se descarga 1 vez)
+    // ========================================================================
+    async function startSyncProcess() {
+      if (!navigator.onLine) {
+        alert("Sin conexión a internet. La aplicación continuará funcionando con los datos almacenados.");
+        return;
+      }
+
+      const btn = document.getElementById('btn-sync');
+      const summary = document.getElementById('status-summary');
+      const progressContainer = document.getElementById('progress-container');
+      const progressBar = document.getElementById('progress-bar');
+
+      btn.disabled = true;
+      progressContainer.style.display = 'block';
+      progressBar.style.width = '5%';
+
+      try {
+        // 1. Siempre se sincroniza la Temporada Actual
+        summary.textContent = 'Descargando Temporada Actual... [1/3] (15%)';
+        progressBar.style.width = '20%';
+        const dataActual = await fetchSeasonData('actual');
+        localDatabase.actual = dataActual;
+        await saveSeasonToIDB('actual', dataActual);
+        progressBar.style.width = '40%';
+
+        // 2. Temporada 2025-2026: Solo si no está en el teléfono
+        const has2025 = await getSeasonFromIDB('t2025');
+        if (!has2025 || !has2025.ingresos.length) {
+          summary.textContent = 'Descargando Histórico 2025-2026... [2/3] (50%)';
+          const data2025 = await fetchSeasonData('t2025');
+          localDatabase.t2025 = data2025;
+          await saveSeasonToIDB('t2025', data2025);
+        } else {
+          summary.textContent = 'Histórico 2025-2026 ya disponible (omitido)';
+        }
+        progressBar.style.width = '75%';
+
+        // 3. Temporada 2024-2025: Solo si no está en el teléfono
+        const has2024 = await getSeasonFromIDB('t2024');
+        if (!has2024 || !has2024.ingresos.length) {
+          summary.textContent = 'Descargando Histórico 2024-2025... [3/3] (85%)';
+          const data2024 = await fetchSeasonData('t2024');
+          localDatabase.t2024 = data2024;
+          await saveSeasonToIDB('t2024', data2024);
+        } else {
+          summary.textContent = 'Histórico 2024-2025 ya disponible (omitido)';
+        }
+
+        progressBar.style.width = '100%';
+        rebuildIndexes();
+
+        const horaSinc = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+        summary.textContent = `Sincronizado a las ${horaSinc}`;
+        document.getElementById('header-sync-info').textContent = `Actualizado: ${horaSinc}`;
+
+        addAssistantMessage(`✅ <strong>Sincronización exitosa:</strong><br>• Produsis Actual: <strong>${localDatabase.actual.ingresos.length}</strong> recepciones.<br>• Históricos guardados en IndexedDB permanentemente.`);
+
+        setTimeout(() => {
+          progressContainer.style.display = 'none';
+          progressBar.style.width = '0%';
+        }, 1200);
+
+      } catch (err) {
+        summary.textContent = 'Error en descarga';
+        progressContainer.style.display = 'none';
+        addAssistantMessage(`⚠️ <strong>Error en la descarga:</strong> ${err.message}. La base local previa sigue intacta.`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function fetchSeasonData(temporadaKey) {
+      const url = `${APPS_SCRIPT_URL}?temporada=${temporadaKey}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Fallo en la comunicación con el servidor");
+      const json = await res.json();
+      if (json.status !== "success") throw new Error(json.message || "Error al procesar hoja");
+      return json.data;
+    }
+
+    // ========================================================================
+    // RECONSTRUCCIÓN DE ÍNDICES HASH O(1)
     // ========================================================================
     function rebuildIndexes() {
       ['actual', 't2025', 't2024'].forEach(key => {
@@ -280,11 +398,11 @@
         if (!season) return;
 
         (season.ingresos || []).forEach(item => {
-          if (item.idIngreso) indexes[key].folios.set(item.idIngreso, { tipo: 'ingreso', data: item });
-          if (item.codInterno) indexes[key].folios.set(item.codInterno, { tipo: 'ingreso', data: item });
+          if (item.id) indexes[key].folios.set(item.id, { tipo: 'ingreso', data: item });
+          if (item.cod) indexes[key].folios.set(item.cod, { tipo: 'ingreso', data: item });
           
-          if (item.productor) {
-            const pNorm = normalizeText(item.productor);
+          if (item.prod) {
+            const pNorm = normalizeText(item.prod);
             if (!indexes[key].productores.has(pNorm)) {
               indexes[key].productores.set(pNorm, []);
             }
@@ -293,14 +411,14 @@
         });
 
         (season.procesos || []).forEach(item => {
-          if (item.folioProceso) indexes[key].folios.set(item.folioProceso, { tipo: 'proceso', data: item });
-          if (item.idProceso) indexes[key].folios.set(item.idProceso, { tipo: 'proceso', data: item });
+          if (item.fol) indexes[key].folios.set(item.fol, { tipo: 'proceso', data: item });
+          if (item.idp) indexes[key].folios.set(item.idp, { tipo: 'proceso', data: item });
         });
       });
     }
 
     // ========================================================================
-    // MOTOR DE CONSULTA INTELIGENTE Y ACOTADO
+    // MOTOR DE CONSULTA INTELIGENTE
     // ========================================================================
     function handleUserSubmit(e) {
       e.preventDefault();
@@ -324,7 +442,7 @@
         return "Ingresa un número de folio, tarja, lote, productor o cultivo (ej. <em>109924</em>, <em>Américo Morales</em>, <em>Espárrago</em>).";
       }
 
-      // Enrutamiento directo por Rango Numérico O(1)
+      // Enrutamiento directo O(1) por número
       const numMatch = q.match(/\b\d{4,7}\b/);
       if (numMatch) {
         const num = numMatch[0];
@@ -357,7 +475,6 @@
         return `<span class="badge-season badge-current">🟢 Temporada Actual</span><br>` + matchCultActual;
       }
 
-      // Si el usuario pidió explícitamente histórico
       const pideHistoricoExplicito = q.includes("historico") || q.includes("2024") || q.includes("2025") || q.includes("antiguo");
       if (pideHistoricoExplicito) {
         return searchAcrossHistory(q, rawQuery);
@@ -402,8 +519,8 @@
 
       if (!matchedProductor || !matchedProductor.length) return null;
 
-      const totalKg = matchedProductor.reduce((acc, c) => acc + (c.pesoNeto || 0), 0);
-      let html = `Productor: <strong>${matchedProductor[0].productor}</strong><br>`;
+      const totalKg = matchedProductor.reduce((acc, c) => acc + (c.neto || 0), 0);
+      let html = `Productor: <strong>${matchedProductor[0].prod}</strong><br>`;
       html += `• Entregas: <strong>${matchedProductor.length}</strong> | Total: <strong>${formatNumber(totalKg)} kg netos</strong> (${(totalKg / 1000).toFixed(2)} t)<br>`;
       html += renderIngresosTable(matchedProductor.slice(0, 4));
       return html;
@@ -416,12 +533,12 @@
 
       const season = localDatabase[seasonKey];
       const matchIng = (season.ingresos || []).filter(i => {
-        return normalizeText(i.materiaPrima + " " + i.variedad + " " + i.observacion).includes(espHit);
+        return normalizeText(i.mp + " " + i.var).includes(espHit);
       });
 
       if (!matchIng.length) return null;
 
-      const totalKg = matchIng.reduce((acc, c) => acc + (c.pesoNeto || 0), 0);
+      const totalKg = matchIng.reduce((acc, c) => acc + (c.neto || 0), 0);
       let html = `Cultivo: <strong>${espHit.toUpperCase()}</strong><br>`;
       html += `• Recepcionado: <strong>${formatNumber(totalKg)} kg netos</strong> en ${matchIng.length} entregas.<br>`;
       html += renderIngresosTable(matchIng.slice(0, 4));
@@ -458,7 +575,7 @@
     function renderIngresosTable(items) {
       let html = '<table class="data-table"><thead><tr><th>ID</th><th>Fecha</th><th>Productor</th><th>Materia Prima</th><th>Kg Neto</th></tr></thead><tbody>';
       items.forEach(it => {
-        html += `<tr><td>${it.idIngreso}</td><td>${it.fecha}</td><td>${it.productor}</td><td>${it.materiaPrima || it.variedad}</td><td>${formatNumber(it.pesoNeto)}</td></tr>`;
+        html += `<tr><td>${it.id}</td><td>${it.fec}</td><td>${it.prod}</td><td>${it.mp || it.var}</td><td>${formatNumber(it.neto)}</td></tr>`;
       });
       html += '</tbody></table>';
       return html;
@@ -467,7 +584,7 @@
     function renderProcesosTable(items) {
       let html = '<table class="data-table"><thead><tr><th>Folio</th><th>Línea</th><th>Subproducto</th><th>Kg Neto</th></tr></thead><tbody>';
       items.forEach(it => {
-        html += `<tr><td>${it.folioProceso}</td><td>${it.linea}</td><td>${it.subproducto}</td><td>${formatNumber(it.pesoNeto)}</td></tr>`;
+        html += `<tr><td>${it.fol}</td><td>${it.lin}</td><td>${it.subp}</td><td>${formatNumber(it.neto)}</td></tr>`;
       });
       html += '</tbody></table>';
       return html;
