@@ -82,9 +82,9 @@
     .progress-container { width: 100%; height: 6px; background-color: #BDC3C7; border-radius: 3px; overflow: hidden; display: none; }
     .progress-bar { height: 100%; width: 0%; background-color: var(--primary); transition: width 0.3s ease; }
 
-    #chat-container { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    #chat-container { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 
-    .message { max-width: 95%; padding: 12px 14px; border-radius: 12px; font-size: 0.88rem; line-height: 1.4; animation: fadeIn 0.2s ease-in-out; }
+    .message { max-width: 96%; padding: 12px 14px; border-radius: 12px; font-size: 0.88rem; line-height: 1.4; animation: fadeIn 0.2s ease-in-out; }
     .message.user { align-self: flex-end; background-color: var(--primary-light); color: #FFF; border-bottom-right-radius: 2px; }
     .message.assistant { align-self: flex-start; background-color: var(--surface); color: var(--text); border: 1px solid var(--border); border-bottom-left-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
 
@@ -99,13 +99,69 @@
     .badge-current { background-color: #E8F8F5; color: var(--tag-current); border: 1px solid var(--tag-current); }
     .badge-hist { background-color: #FBEEE6; color: var(--tag-hist); border: 1px solid var(--tag-hist); }
 
-    .card-trace {
-      background: #F8F9F9;
+    /* Ficha de Trazabilidad Estructurada */
+    .trace-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #FFFFFF;
+      overflow: hidden;
+      margin-top: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+    }
+
+    .trace-header {
+      background-color: var(--primary);
+      color: #FFF;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .trace-section-title {
+      background-color: #EAEDED;
+      color: #1B3B2B;
+      padding: 6px 10px;
+      font-weight: 700;
+      font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .trace-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .trace-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #F0F2F2;
+      vertical-align: top;
+    }
+
+    .trace-table td.label-col {
+      width: 38%;
+      color: var(--text-muted);
+      font-weight: 600;
+      background-color: #FAFAFA;
+      border-right: 1px solid #ECECEC;
+    }
+
+    .trace-table td.val-col {
+      width: 62%;
+      color: var(--text);
+    }
+
+    .trace-callout {
+      background-color: #FEF9E7;
       border-left: 4px solid var(--accent);
       padding: 8px 10px;
-      margin: 8px 0;
-      border-radius: 4px;
-      font-size: 0.82rem;
+      font-size: 0.76rem;
+      color: #7D6608;
+      line-height: 1.35;
     }
 
     .data-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.78rem; }
@@ -163,13 +219,12 @@
 
   <main id="chat-container">
     <div class="message assistant">
-      👋 Hola Mario. Motor de trazabilidad y consulta de <strong>Produsis</strong> conectado.<br><br>
-      Puedes consultar por cualquier parámetro:<br>
-      • <strong>Tarjas o Folios:</strong> <em>"tarja 3591"</em>, <em>"folio 110079"</em>, <em>"tarja 4617"</em>.<br>
-      • <strong>Trazabilidad completa:</strong> <em>"trazabilidad 3591"</em> o <em>"origen folio 110079"</em>.<br>
-      • <strong>Lotes y Clientes:</strong> <em>"Lote 6187"</em>, <em>"Weis"</em>, <em>"Watt's"</em>.<br>
-      • <strong>Cultivos o Materias:</strong> <em>"hongo"</em>, <em>"boletus"</em>, <em>"espárrago"</em>, <em>"arándano"</em>.<br>
-      • <strong>Fechas operativas:</strong> <em>"procesos dia 13-11-26"</em>, <em>"recepciones 14/11/2026"</em>.
+      👋 Hola Mario. Motor de trazabilidad y auditoría de <strong>Produsis</strong> conectado.<br><br>
+      Puedes consultar libremente:<br>
+      • <strong>Trazabilidad integral:</strong> <em>"trazabilidad 4756"</em>, <em>"folio 110950"</em> o <em>"lote 6295"</em>.<br>
+      • <strong>Tarjas o Folios:</strong> <em>"tarja 3591"</em>, <em>"folio 110079"</em>, <em>"tarja 12313"</em>.<br>
+      • <strong>Especies o Líneas:</strong> <em>"hongo"</em>, <em>"espárrago"</em>, <em>"arándano"</em>, <em>"frambuesa"</em>.<br>
+      • <strong>Fechas operativas:</strong> <em>"procesos dia 13-11-26"</em>, <em>"ingresos 25-sep-2026"</em>.
     </div>
   </main>
 
@@ -191,8 +246,8 @@
     // ========================================================================
     // ALMACENAMIENTO INDUSTRIAL CON INDEXEDDB
     // ========================================================================
-    const DB_NAME = "ProdusisDB_Relacional";
-    const DB_VERSION = 2;
+    const DB_NAME = "ProdusisDB_Audit";
+    const DB_VERSION = 3;
     const STORE_NAME = "seasons";
 
     function openIndexedDB() {
@@ -276,7 +331,7 @@
           if (navigator.onLine) startSyncProcess();
         }
       } catch (e) {
-        console.error("Error al leer IndexedDB:", e);
+        console.error("Error leyendo IndexedDB:", e);
       }
     }
 
@@ -302,7 +357,7 @@
         await saveSeasonToIDB('actual', dataActual);
         progressBar.style.width = '40%';
 
-        // Descarga histórica (solo si no existe)
+        // Descarga histórica (se ejecuta una única vez)
         const has2025 = await getSeasonFromIDB('t2025');
         if (!has2025 || !has2025.ingresos.length) {
           summary.textContent = 'Descargando Histórico 2025-2026...';
@@ -325,7 +380,7 @@
         summary.textContent = `Actualizado a las ${hora}`;
         document.getElementById('header-sync-info').textContent = `Actual: ${localDatabase.actual.ingresos.length} ing. / ${localDatabase.actual.procesos.length} proc.`;
 
-        addAssistantMessage(`✅ <strong>Sincronización completa:</strong><br>• Produsis Actual: ${localDatabase.actual.ingresos.length} ingresos y ${localDatabase.actual.procesos.length} procesos listos con tarjas y trazabilidad.`);
+        addAssistantMessage(`✅ <strong>Sincronización completa:</strong><br>• Produsis Actual: ${localDatabase.actual.ingresos.length} ingresos y ${localDatabase.actual.procesos.length} procesos listos para trazabilidad auditada.`);
 
         setTimeout(() => {
           progressContainer.style.display = 'none';
@@ -350,7 +405,29 @@
     }
 
     // ========================================================================
-    // MOTOR DE CONSULTAS Y TRAZABILIDAD INDUSTRIAL
+    // PARSEADOR INTELIGENTE DE GLOSAS DE PROCESO
+    // ========================================================================
+    function parseGlosa(obs) {
+      if (!obs) return {};
+      const res = {};
+      
+      const clientMatch = obs.match(/CLIENTE\s*[:\.]?\s*([^,;:\n]+?)(?=\s+(?:LOTE|ID|F\.?V|FV|FECHA)|$)/i);
+      if (clientMatch) res.cliente = clientMatch[1].trim();
+
+      const loteMatch = obs.match(/LOTE\s*[:\.]?\s*([A-Za-z0-9\-\s]+?)(?=\s+(?:F[\.\/]?V|ID|FECHA|CP|$))/i);
+      if (loteMatch) res.lote = loteMatch[1].trim();
+
+      const fvMatch = obs.match(/F[\.\/]?V[\.\/:]?\s*(\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4})/i);
+      if (fvMatch) res.fv = fvMatch[1].trim();
+
+      const idMatch = obs.match(/ID\s*[\.:]?\s*(\d{4,5})/i);
+      if (idMatch) res.idIngreso = idMatch[1].trim();
+
+      return res;
+    }
+
+    // ========================================================================
+    // MOTOR DE CONSULTAS Y TRAZABILIDAD
     // ========================================================================
     function handleUserSubmit(e) {
       e.preventDefault();
@@ -371,14 +448,14 @@
       const q = normalizeText(rawQuery);
 
       if (q.length < 2 || ['hola', 'buen', 'dias', 'tardes', 'ver', 'ayuda'].includes(q)) {
-        return "Escribe un número de folio, tarja, lote, productor, cultivo o fecha (ej. <em>tarja 3591</em>, <em>folio 110079</em>, <em>hongo</em>, <em>13-11-26</em>, <em>trazabilidad 3591</em>).";
+        return "Escribe un número de folio, tarja, lote, productor, cultivo o fecha (ej. <em>trazabilidad 4756</em>, <em>folio 110950</em>, <em>tarja 3591</em>, <em>lote 6295</em>, <em>hongo</em>).";
       }
 
-      // CASO A: SOLICITUD EXPLÍCITA DE TRAZABILIDAD
+      // CASO A: SOLICITUD DE TRAZABILIDAD O RECONOCIMIENTO DE NÚMERO DIRECTO
       if (q.includes("traza") || q.includes("origen") || q.includes("destino")) {
         const numMatch = q.match(/\b\d{1,7}\b/);
         if (numMatch) {
-          return buildTraceabilityReport('actual', numMatch[0]);
+          return buildAuditTraceabilityCard('actual', numMatch[0]);
         }
       }
 
@@ -388,7 +465,7 @@
         return handleDateSearch('actual', parsedDate, q, rawQuery);
       }
 
-      // CASO C: BÚSQUEDA POR NÚMERO (Tarja, Folio, ID de Ingreso, Lote numérico)
+      // CASO C: BÚSQUEDA POR NÚMERO (Tarja, Folio o ID)
       const numMatch = q.match(/\b\d{1,7}\b/);
       if (numMatch) {
         const num = numMatch[0];
@@ -396,7 +473,7 @@
         if (resId) return resId;
       }
 
-      // CASO D: BÚSQUEDA SEMÁNTICA AMPLIA (Especie, Subproducto, Productor, Lote alfanumérico)
+      // CASO D: BÚSQUEDA SEMÁNTICA AMPLIA (Lote, Productor, Cultivo, Cliente)
       const resText = searchByKeywords('actual', q);
       if (resText) {
         return `<span class="badge-season badge-current">🟢 Temporada Actual</span><br>` + resText;
@@ -414,7 +491,6 @@
               </button>`;
     }
 
-    // Búsqueda por Identificador Numérico (Tarja, Folio o ID)
     function searchByIdentifier(seasonKey, num, fullQuery) {
       const season = localDatabase[seasonKey];
       if (!season) return null;
@@ -432,10 +508,15 @@
         procMatches = season.procesos.filter(p => p.fol === num || p.tarja === num || p.idp === num);
       }
 
-      // Buscar en Ingresos (por ID de Ingreso, Tarja de huerto o Código Interno)
+      // Buscar en Ingresos (por ID de Ingreso, Tarjas de recepción o Folios de ingreso)
       let ingMatches = [];
       if (!esFolio) {
-        ingMatches = season.ingresos.filter(i => i.id === num || (i.tarjas && i.tarjas.includes(num)) || i.cod.includes(num));
+        ingMatches = season.ingresos.filter(i => 
+          i.id === num || 
+          (i.tarjas && i.tarjas.includes(num)) || 
+          (i.folios && i.folios.includes(num)) ||
+          i.cod.includes(num)
+        );
       }
 
       if (procMatches.length > 0 || ingMatches.length > 0) {
@@ -446,19 +527,18 @@
         if (procMatches.length > 0) {
           html += renderProcesosTable(procMatches.slice(0, 5));
           const p = procMatches[0];
-          html += `<button class="btn-action" onclick="triggerTraceability('${p.tarja || p.fol}')">🔗 Ver Trazabilidad Completa</button>`;
+          html += `<button class="btn-action" onclick="triggerTraceability('${p.tarja || p.fol}')">🔗 Generar Ficha de Trazabilidad Completa</button>`;
         }
         if (ingMatches.length > 0) {
           html += renderIngresosTable(ingMatches.slice(0, 5));
           const ing = ingMatches[0];
-          html += `<button class="btn-action" onclick="triggerTraceability('${ing.id}')">🔗 Ver Destino en Proceso</button>`;
+          html += `<button class="btn-action" onclick="triggerTraceability('${ing.id}')">🔗 Generar Ficha de Trazabilidad hacia Proceso</button>`;
         }
         return html;
       }
       return null;
     }
 
-    // Búsqueda Textual Universal (Líneas, Subproductos, Productores, Observaciones)
     function searchByKeywords(seasonKey, q) {
       const season = localDatabase[seasonKey];
       if (!season) return null;
@@ -467,13 +547,11 @@
       const tokens = q.split(" ").filter(t => t.length >= 2 && !stopWords.includes(t));
       if (!tokens.length) return null;
 
-      // Buscar en Procesos
       const procMatches = season.procesos.filter(p => {
         const text = normalizeText(`${p.lin} ${p.subp} ${p.et} ${p.obs} ${p.env} ${p.tarja} ${p.fol}`);
         return tokens.every(tok => text.includes(tok));
       });
 
-      // Buscar en Ingresos
       const ingMatches = season.ingresos.filter(i => {
         const text = normalizeText(`${i.prod} ${i.mp} ${i.var} ${i.obs} ${i.cod} ${i.env} ${i.id}`);
         return tokens.every(tok => text.includes(tok));
@@ -496,82 +574,143 @@
     }
 
     // ========================================================================
-    // GENERADOR DE INFORME DE TRAZABILIDAD BIDIRECCIONAL
+    // GENERADOR DE FICHA DE AUDITORÍA DE TRAZABILIDAD INDUSTRIAL
     // ========================================================================
     function triggerTraceability(num) {
       addUserMessage("Trazabilidad: " + num);
       setTimeout(() => {
-        const html = buildTraceabilityReport('actual', num);
+        const html = buildAuditTraceabilityCard('actual', num);
         addAssistantMessage(html);
       }, 30);
     }
 
-    function buildTraceabilityReport(seasonKey, id) {
+    function buildAuditTraceabilityCard(seasonKey, id) {
       const season = localDatabase[seasonKey];
       if (!season) return `No hay datos cargados para ${seasonKey}.`;
 
-      // 1. Intentar localizar en Procesos
+      // 1. Caso A: Localizado desde Proceso (Salida hacia Materia Prima)
       const proc = season.procesos.find(p => p.tarja === id || p.fol === id);
       if (proc) {
-        let html = `<span class="badge-season badge-current">🔗 Trazabilidad de Proceso (Hacia Huerto)</span><br>`;
-        html += `<div class="card-trace">
-          <strong>Producto Terminado / Tarja:</strong> ${proc.tarja || proc.fol}<br>
-          • Folio Proceso: <strong>${proc.fol}</strong> | Fecha: <strong>${proc.fec}</strong><br>
-          • Línea: <strong>${proc.lin}</strong> | Etapa: <strong>${proc.et}</strong><br>
-          • Subproducto: <strong>${proc.subp}</strong> | Kilos Netos: <strong>${formatNumber(proc.neto)} kg</strong><br>
-          • Envase: ${proc.env || 'S/Inf'} | Obs: <em>${proc.obs || 'Ninguna'}</em><br>
-          • ID Proceso Interno: <code>${proc.idp}</code>
-        </div>`;
+        const glosa = parseGlosa(proc.obs);
 
-        // Cruce relacional hacia el origen en Ingresos (Materia Prima)
-        const ingresosOrigen = season.ingresos.filter(i => i.idp === proc.idp || (proc.obs && proc.obs.includes(i.id)));
-        if (ingresosOrigen.length > 0) {
-          const totalEntradaKg = ingresosOrigen.reduce((acc, c) => acc + (c.neto || 0), 0);
-          const rendimiento = totalEntradaKg > 0 ? ((proc.neto / totalEntradaKg) * 100).toFixed(1) : "N/A";
-
-          html += `<strong>Materia Prima de Origen vinculada:</strong><br>`;
-          html += renderIngresosTable(ingresosOrigen);
-          html += `<div style="margin-top:6px; font-size:0.8rem; color:#117A65;">
-            ✓ Total Entrada: <strong>${formatNumber(totalEntradaKg)} kg</strong> | Rendimiento estimado: <strong>${rendimiento}%</strong>
-          </div>`;
-        } else {
-          html += `<em>Origen huerto: Vinculado a proceso general <code>ID ${proc.idp}</code> sin lote específico directo.</em>`;
+        // Vínculo relacional hacia Ingresos por idIngreso extraído o por idproceso
+        let ingVinculado = null;
+        if (glosa.idIngreso) {
+          ingVinculado = season.ingresos.find(i => i.id === glosa.idIngreso);
         }
+        if (!ingVinculado) {
+          ingVinculado = season.ingresos.find(i => i.idp === proc.idp || (proc.obs && proc.obs.includes(i.id)));
+        }
+
+        let html = `<div class="trace-card">
+          <div class="trace-header">
+            <span>📋 FICHA DE TRAZABILIDAD INDUSTRIAL</span>
+            <span>PETROVAL LTDA.</span>
+          </div>`;
+
+        // ETAPA 1: RECEPCIÓN DE MATERIA PRIMA
+        html += `<div class="trace-section-title">1. RECEPCIÓN EN PLANTA / HUERTO</div>`;
+        if (ingVinculado) {
+          const foliosIngTxt = ingVinculado.folios && ingVinculado.folios.length ? ingVinculado.folios.join(", ") : "S/F";
+          const tarjasIngTxt = ingVinculado.tarjas && ingVinculado.tarjas.length ? ingVinculado.tarjas.join(", ") : "S/T";
+          
+          html += `<table class="trace-table">
+            <tr><td class="label-col">Folio de Ingreso</td><td class="val-col"><strong>${foliosIngTxt}</strong></td></tr>
+            <tr><td class="label-col">Tarja de Recepción</td><td class="val-col"><strong>${tarjasIngTxt}</strong></td></tr>
+            <tr><td class="label-col">ID Ingreso (idingreso)</td><td class="val-col"><code>${ingVinculado.id}</code></td></tr>
+            <tr><td class="label-col">Productor</td><td class="val-col"><strong>${ingVinculado.prod}</strong></td></tr>
+            <tr><td class="label-col">Fecha de Recepción</td><td class="val-col">${ingVinculado.fec}</td></tr>
+            <tr><td class="label-col">Materia Prima / Variedad</td><td class="val-col">${ingVinculado.mp} (${ingVinculado.var || 'S/Inf'})</td></tr>
+            <tr><td class="label-col">Formato y Kilos Recibidos</td><td class="val-col"><strong>${formatNumber(ingVinculado.neto)} kg netos</strong> (${ingVinculado.cant} bultos en ${ingVinculado.env})<br><span style="color:#7F8C8D; font-size:0.72rem;">Bruto: ${formatNumber(ingVinculado.pBruto)} kg | Pallet: ${formatNumber(ingVinculado.pPallet)} kg</span></td></tr>
+            <tr><td class="label-col">Código Interno / Obs.</td><td class="val-col">${ingVinculado.cod || 'S/C'} | <em>${ingVinculado.obs || 'S/Obs'}</em></td></tr>
+          </table>`;
+        } else {
+          html += `<div style="padding:10px; font-size:0.78rem; color:#7F8C8D;">
+            <em>Origen huerto vinculado a orden general ID Proceso <code>${proc.idp}</code> sin lote individual desglosado en glosa.</em>
+          </div>`;
+        }
+
+        // ETAPA 2: ENVASADO Y SALIDA A CÁMARA
+        html += `<div class="trace-section-title">2. ENVASADO Y SALIDA A CÁMARA (-18°C)</div>
+        <table class="trace-table">
+          <tr><td class="label-col">Orden de Proceso (idp)</td><td class="val-col"><code>${proc.idp}</code></td></tr>
+          <tr><td class="label-col">Línea de Proceso</td><td class="val-col"><strong>${proc.lin}</strong></td></tr>
+          <tr><td class="label-col">Etapa Productiva</td><td class="val-col">${proc.et}</td></tr>
+          <tr><td class="label-col">Fecha y Hora Envasado</td><td class="val-col">${proc.fec} ${proc.hora ? 'a las ' + proc.hora + ' hrs' : ''}</td></tr>
+          <tr><td class="label-col">Folio de Proceso</td><td class="val-col"><strong>${proc.fol}</strong></td></tr>
+          <tr><td class="label-col">Tarja de Proceso Final</td><td class="val-col"><strong>${proc.tarja || '-'}</strong></td></tr>
+          <tr><td class="label-col">Producto Terminado</td><td class="val-col"><strong>${proc.subp}</strong></td></tr>
+          <tr><td class="label-col">Envase y Formato</td><td class="val-col">${proc.env}</td></tr>
+          <tr><td class="label-col">Cantidad y Kilos Netos</td><td class="val-col"><strong>${proc.cant} bultos | ${formatNumber(proc.neto)} kg netos</strong></td></tr>
+          <tr><td class="label-col">Glosa Original Produsis</td><td class="val-col"><code style="font-size:0.72rem;">${proc.obs || 'Sin glosa'}</code></td></tr>
+        </table>`;
+
+        // DESGLOSE COMERCIAL DE GLOSA
+        if (glosa.cliente || glosa.lote || glosa.fv) {
+          html += `<div class="trace-section-title">3. DESTINO COMERCIAL / ESPECIFICACIÓN CLIENTE</div>
+          <table class="trace-table">
+            <tr><td class="label-col">Cliente Asignado</td><td class="val-col"><strong>${glosa.cliente || 'S/Inf'}</strong></td></tr>
+            <tr><td class="label-col">Lote Comercial</td><td class="val-col"><strong>${glosa.lote || 'S/Inf'}</strong></td></tr>
+            <tr><td class="label-col">Fecha de Vencimiento (F.V.)</td><td class="val-col"><strong>${glosa.fv || 'S/Inf'}</strong></td></tr>
+          </table>`;
+        }
+
+        html += `<div class="trace-callout">
+          📌 <strong>Nota de Calidad e Inocuidad:</strong> Los registros operativos de piso (monitoreo de blancher, túnel IQF y planillas POE) corresponden a controles físicos archivados en planta Longaví.
+        </div></div>`;
+
         return html;
       }
 
-      // 2. Intentar localizar en Ingresos (Materia Prima hacia Proceso)
-      const ing = season.ingresos.find(i => i.id === id || (i.tarjas && i.tarjas.includes(id)));
+      // 2. Caso B: Localizado desde Ingreso (Huerto hacia Procesos)
+      const ing = season.ingresos.find(i => 
+        i.id === id || 
+        (i.tarjas && i.tarjas.includes(id)) || 
+        (i.folios && i.folios.includes(id))
+      );
+
       if (ing) {
-        let html = `<span class="badge-season badge-current">🔗 Trazabilidad de Recepción (Hacia Sala de Proceso)</span><br>`;
-        html += `<div class="card-trace">
-          <strong>Recepción de Materia Prima:</strong> ID ${ing.id}<br>
-          • Productor: <strong>${ing.prod}</strong> | Fecha: <strong>${ing.fec}</strong><br>
-          • Especie: <strong>${ing.mp}</strong> (${ing.var})<br>
-          • Kilos Netos Recibidos: <strong>${formatNumber(ing.neto)} kg</strong> (${ing.cant} bultos)<br>
-          • Tarjas Huerto: ${ing.tarjas && ing.tarjas.length ? ing.tarjas.join(", ") : 'S/T'}<br>
-          • Código Interno: <strong>${ing.cod || 'S/C'}</strong> | Obs: <em>${ing.obs || 'Ninguna'}</em>
-        </div>`;
+        let html = `<div class="trace-card">
+          <div class="trace-header">
+            <span>📋 FICHA DE TRAZABILIDAD (DESDE HUERTO)</span>
+            <span>PETROVAL LTDA.</span>
+          </div>`;
 
-        // Cruce hacia las salidas en proceso
-        const procesosDestino = season.procesos.filter(p => p.idp === ing.idp || (p.obs && p.obs.includes(ing.id)));
-        if (procesosDestino.length > 0) {
-          const totalSalidaKg = procesosDestino.reduce((acc, c) => acc + (c.neto || 0), 0);
-          html += `<strong>Productos y Tarjas obtenidas en proceso:</strong><br>`;
-          html += renderProcesosTable(procesosDestino);
-          html += `<div style="margin-top:6px; font-size:0.8rem; color:#117A65;">
-            ✓ Total Salida Proceso: <strong>${formatNumber(totalSalidaKg)} kg netos</strong> (${procesosDestino.length} tarjas generadas).
+        html += `<div class="trace-section-title">1. RECEPCIÓN DE MATERIA PRIMA</div>
+        <table class="trace-table">
+          <tr><td class="label-col">ID Ingreso (idingreso)</td><td class="val-col"><code>${ing.id}</code></td></tr>
+          <tr><td class="label-col">Productor</td><td class="val-col"><strong>${ing.prod}</strong></td></tr>
+          <tr><td class="label-col">Fecha de Recepción</td><td class="val-col">${ing.fec}</td></tr>
+          <tr><td class="label-col">Folios de Ingreso</td><td class="val-col">${ing.folios && ing.folios.length ? ing.folios.join(", ") : 'S/F'}</td></tr>
+          <tr><td class="label-col">Tarjas de Huerto</td><td class="val-col">${ing.tarjas && ing.tarjas.length ? ing.tarjas.join(", ") : 'S/T'}</td></tr>
+          <tr><td class="label-col">Materia Prima / Variedad</td><td class="val-col">${ing.mp} (${ing.var || 'S/Inf'})</td></tr>
+          <tr><td class="label-col">Kilos Netos Recibidos</td><td class="val-col"><strong>${formatNumber(ing.neto)} kg</strong> (${ing.cant} bultos en ${ing.env})</td></tr>
+          <tr><td class="label-col">Código Interno / Obs.</td><td class="val-col">${ing.cod || 'S/C'} | <em>${ing.obs || 'Ninguna'}</em></td></tr>
+        </table>`;
+
+        // Buscar procesos resultantes
+        const procesosHijos = season.procesos.filter(p => p.idp === ing.idp || (p.obs && p.obs.includes(ing.id)));
+        html += `<div class="trace-section-title">2. PRODUCTOS Y TARJAS GENERADAS EN PROCESO</div>`;
+        if (procesosHijos.length > 0) {
+          const totSalida = procesosHijos.reduce((acc, c) => acc + (c.neto || 0), 0);
+          html += renderProcesosTable(procesosHijos);
+          html += `<div style="padding:8px 10px; font-size:0.78rem; background:#E8F8F5; color:#117A65; font-weight:700;">
+            Total Producto Terminado / Salida: ${formatNumber(totSalida)} kg netos (${procesosHijos.length} tarjas generadas)
           </div>`;
         } else {
-          html += `<em>Estado en planta: Asignado a proceso <code>ID ${ing.idp}</code> (en cámara previa o pendiente de cierre).</em>`;
+          html += `<div style="padding:10px; font-size:0.78rem; color:#7F8C8D;">
+            <em>Fruta asignada a proceso <code>ID ${ing.idp}</code> (en cámara o pendiente de envasado final).</em>
+          </div>`;
         }
+
+        html += `</div>`;
         return html;
       }
 
-      return `❌ No se encontró el registro <strong>${id}</strong> para generar el árbol de trazabilidad.`;
+      return `❌ No se encontró ningún registro para el identificador <strong>${id}</strong>.`;
     }
 
-    // Extractor de Fechas desde el Lenguaje Natural
+    // Funciones de Fechas
     function parseDateFromQuery(q) {
       const meses = {
         ene: "01", feb: "02", mar: "03", abr: "04", may: "05", jun: "06",
@@ -650,7 +789,7 @@
       }, 30);
     }
 
-    // Funciones Auxiliares de Renderizado
+    // Tablas Resumidas
     function renderIngresosTable(items) {
       let html = '<table class="data-table"><thead><tr><th>ID</th><th>Fecha</th><th>Productor</th><th>Materia Prima</th><th>Kg Neto</th></tr></thead><tbody>';
       items.forEach(it => {
