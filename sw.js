@@ -1,8 +1,8 @@
 /**
  * Service Worker - Produsis PWA Petroval
- * Versión de Cache: produsis-v1.6.0 (Trazabilidad Industrial Completa)
+ * Versión de Cache: produsis-v1.7.0 (Sugerencias Interactivas y Corrección de Fechas)
  */
-const CACHE_NAME = 'produsis-v1.6.0';
+const CACHE_NAME = 'produsis-v1.7.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
