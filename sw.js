@@ -1,17 +1,18 @@
 /**
  * Service Worker - Produsis PWA Petroval
- * Versión de Cache: produsis-v1.2.0
+ * Versión de Cache: produsis-v1.3.0 (Iconos en raíz y logo Petroval)
  */
-const CACHE_NAME = 'produsis-v1.2.0';
+const CACHE_NAME = 'produsis-v1.3.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icon-192.png',
+  './icon-512.png',
+  './Petroval_logo.png'
 ];
 
-// Instalación: Cachea la infraestructura base de la PWA
+// Instalación: Precarga todos los activos estáticos
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -20,7 +21,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: Purga versiones viejas de cache (Cache-Breaking)
+// Activación: Purga versiones anteriores de caché inmediatamente
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -35,9 +36,9 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Intercepción de solicitudes de red
+// Estrategia de Red / Caché
 self.addEventListener('fetch', (event) => {
-  // Las peticiones al Apps Script viajan a la red directamente
+  // Las llamadas a Google Apps Script no pasan por caché estática
   if (event.request.url.includes('script.google.com')) {
     return;
   }
